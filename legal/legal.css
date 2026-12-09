@@ -1,0 +1,31 @@
+/* DIKMAN FM · דפי מידע משפטי (נגישות, פרטיות, תנאי שימוש). קריא, בלי אנימציות. */
+@font-face { font-family: "Heebo"; src: url("../fonts/heebo-hebrew-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Heebo"; src: url("../fonts/heebo-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F; }
+:root {
+  --bg: #020202; --card: #0a0a0a; --line: rgba(255,255,255,.1);
+  --ink: #f5f5f5; --ink-2: #b5b5b5; --ink-3: #8c8c8c; --neon: #ff1a3c; --link: #ff6b80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.75 "Heebo", system-ui, sans-serif; }
+.skip { position: absolute; inset-inline-start: 12px; inset-block-start: -60px; padding: 10px 14px; background: var(--neon); color: #000; font-weight: 700; z-index: 10; }
+.skip:focus { inset-block-start: 12px; }
+.lg { max-width: 760px; margin-inline: auto; padding: max(20px, env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+.lg-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block-end: 18px; border-block-end: 1px solid var(--line); }
+.lg-brand { font-weight: 900; letter-spacing: .08em; color: var(--ink); text-decoration: none; }
+.lg-brand b { color: var(--neon); font-weight: 900; }
+.lg-back { color: var(--ink-2); text-decoration: none; font-size: 15px; padding: 8px 0; }
+.lg-back:hover, .lg-back:focus-visible { color: var(--ink); }
+h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.2; margin: 28px 0 6px; font-weight: 800; }
+.lg-date { color: var(--ink-3); font-size: 14px; margin: 0 0 24px; }
+h2 { font-size: 21px; margin: 34px 0 8px; font-weight: 700; padding-inline-start: 12px; border-inline-start: 3px solid var(--neon); }
+p, li { color: var(--ink-2); }
+ul { padding-inline-start: 22px; }
+li { margin-block: 4px; }
+strong { color: var(--ink); font-weight: 600; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, .lg-back:focus-visible { outline: 2px solid var(--neon); outline-offset: 3px; }
+.box { background: var(--card); border: 1px solid var(--line); padding: 16px 18px; margin: 18px 0; }
+.lg-nav { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; }
+.lg-nav a[aria-current="page"] { color: var(--ink); text-decoration: none; font-weight: 600; }

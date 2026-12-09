@@ -261,6 +261,7 @@
         var val = String(v[fd.k] || "").trim();
         if (fd.req && !val) { msg.textContent = "חסר: " + fd.label; inputs[fd.k].focus(); return; }
         if (fd.type === "youtube" && val && !youtubeId(val)) { msg.textContent = "זה לא נראה כמו קישור ליוטיוב."; inputs[fd.k].focus(); return; }
+        if (fd.k === "contactEmail" && val && !/^[^s@<>"]+@[^s@<>"]+.[a-z]{2,}$/i.test(val)) { msg.textContent = "כתובת המייל לא תקינה"; inputs[fd.k].focus(); return; }
         if (fd.type === "url" && val && !httpsUrl(val)) { msg.textContent = "הקישור צריך להתחיל ב-https://"; inputs[fd.k].focus(); return; }
       }
       ok.disabled = true; no.disabled = true;
@@ -504,6 +505,8 @@
       { k: "videoLead", label: "תיאור דף הוידיאו", type: "textarea" },
       { k: "arrangementsLead", label: "תיאור דף העיבודים", type: "textarea" },
       { k: "originalLead", label: "תיאור דף יואלי מקורי", type: "textarea" },
+      { k: "contactEmail", label: "מייל ליצירת קשר", type: "text", hint: "מופיע בהצהרת הנגישות, בפרטיות ובתנאי השימוש. גם לפניות על זכויות יוצרים" },
+      { k: "accessCoordinator", label: "שם רכז/ת הנגישות", type: "text", hint: "מופיע בהצהרת הנגישות" },
       { k: "instagram", label: "אינסטגרם", type: "url" },
       { k: "tiktok", label: "טיקטוק", type: "url" },
       { k: "facebook", label: "פייסבוק", type: "url" },
@@ -512,7 +515,7 @@
     var cur = Object.assign({}, c.texts, c.social);
     box.appendChild(buildForm({ fields: fields }, cur, function (v) {
       return commit("content", "עדכון טקסטים וקישורים", function (copy) {
-        ["tagline", "videoLead", "arrangementsLead", "originalLead"].forEach(function (k) { copy.texts[k] = v[k]; });
+        ["tagline", "videoLead", "arrangementsLead", "originalLead", "contactEmail", "accessCoordinator"].forEach(function (k) { copy.texts[k] = v[k]; });
         ["instagram", "tiktok", "facebook", "youtube"].forEach(function (k) { copy.social[k] = v[k]; });
       });
     }, function (saved) { if (!saved) location.hash = ""; else { box.textContent = ""; textsScreen(box); } }));

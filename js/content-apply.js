@@ -29,6 +29,14 @@
       var v = T[n.getAttribute("data-text")];
       if (typeof v === "string" && v.trim()) n.textContent = v.trim();
     });
+    // מייל ליצירת קשר (דפי הנגישות, הפרטיות והתנאים)
+    var mail = typeof T.contactEmail === "string" ? T.contactEmail.trim() : "";
+    if (/^[^s@<>"]+@[^s@<>"]+.[a-z]{2,}$/i.test(mail)) {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-contact]"), function (n) {
+        var a = document.createElement("a"); a.href = "mailto:" + mail; a.textContent = mail; a.dir = "ltr";
+        n.textContent = ""; n.appendChild(a);
+      });
+    }
     var hosts = { instagram: /(^|\.)instagram\.com$/, tiktok: /(^|\.)tiktok\.com$/, facebook: /(^|\.)(facebook\.com|fb\.com|fb\.me)$/, youtube: /(^|\.)(youtube\.com|youtu\.be)$/ };
     var labels = { instagram: "אינסטגרם", tiktok: "טיקטוק", facebook: "פייסבוק", youtube: "יוטיוב" };
     var SO = C.social || {};

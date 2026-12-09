@@ -89,6 +89,10 @@ jobs:
           cp -r index.html sw.js manifest.webmanifest css js fonts icons vendor concepts _site/
           mkdir _site/data && cp data/episodes.json data/stories.json data/manual-episodes.json _site/data/
           if [ -d admin ]; then cp -r admin _site/; fi
+          cp -r legal _site/
+          # סקיצות ישנות ופונטים לבדיקה לא עולים לאתר החי (חלקם בלי רישיון ברור לשימוש ברשת)
+          rm -rf _site/concepts/classic _site/concepts/pulse _site/concepts/red-signal _site/concepts/index.html _site/concepts/fonts/index.html
+          find _site/concepts/fonts/files -type f ! -name "syncopate.woff2" -delete
           if [ -d data/stories ]; then cp -r data/stories _site/data/; fi
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa   # v3.0.1
         with:

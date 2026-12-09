@@ -6,7 +6,7 @@
 @property --sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 .social { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
-.social-tag { font: 10px "Share Tech Mono", ui-monospace, monospace; letter-spacing: .22em; color: var(--ink-3, #626262); }
+.social-tag { font: 10px "Share Tech Mono", ui-monospace, monospace; letter-spacing: .22em; color: var(--ink-3, #8c8c8c); }
 .social ul { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
 .soc {
