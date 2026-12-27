@@ -48,6 +48,11 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+          OCI_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_BUCKET: ${{ secrets.OCI_BUCKET }}
+          OCI_ACCESS_KEY: ${{ secrets.OCI_ACCESS_KEY }}
+          OCI_SECRET_KEY: ${{ secrets.OCI_SECRET_KEY }}
           CHANNELS: ${{ vars.CHANNELS }}
           AUDIO_BITRATE: ${{ vars.AUDIO_BITRATE }}
         run: python sync/telegram_archive.py

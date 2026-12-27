@@ -19,6 +19,10 @@
   AUDIO_BITRATE      – אופציונלי. למשל 96k כדי לדחוס ולחסוך אחסון. ריק = הקובץ המקורי
   MAX_PER_CHANNEL    – אופציונלי. כמה פרקים לכל היותר מכל ערוץ (ברירת מחדל 30 – לשמור על נפח האחסון).
                        0 = בלי הגבלה. מגדילים רק אם יש מקום ב-R2.
+  אחסון שני (Oracle, אופציונלי): כשכל חמשת הערכים קיימים, פרקים חדשים עולים לשם במקום ל-R2,
+  והמגבלה לכל ערוץ היא 60 במקום 30. הפרקים שכבר ב-R2 נשארים במקומם.
+  OCI_NAMESPACE, OCI_REGION, OCI_BUCKET, OCI_ACCESS_KEY, OCI_SECRET_KEY
+  OCI_MAX_GB         – בלם נפח. ברירת מחדל 17. Oracle מוחקת הכול אם חורגים מ-20GB בסוף הניסיון.
   NOTIFY_CHAT_ID     – אופציונלי. צ'אטים/ערוצים שאליהם הבוט ישלח הודעה כשנוספים פרקים,
                        מופרדים בפסיק (-1001234567890,-1009876543210). הבוט חייב להיות מנהל שם.
 """
@@ -141,6 +145,10 @@ def transcode(src, bitrate):
     return dst
 
 
+class StorageFull(Exception):
+    """אין מקום לקובץ הבא בלי לעבור את הבלם – עוצרים, לא מעלים."""
+
+
 # ---------------------------------------------------------------- עבודה
 class Archive:
     def __init__(self, media_base):
@@ -187,6 +195,9 @@ async def sync_channel(client, uploader, arc, ch, deadline, bitrate=None, max_it
                 title, date = build_meta(msg.message, getattr(f, "title", None), getattr(f, "performer", None),
                                          f.name, msg.date, ch["category"])
                 ext = ext_for(f.name, f.mime_type)
+                # עם דחיסה הגודל הסופי ידוע רק אחרי ההורדה, והבדיקה נעשית לפני ההעלאה
+                if not bitrate and hasattr(uploader, "check"):
+                    uploader.check(f"{ch['slug']}/{msg.id}.{ext}", f.size or 0)
                 with tempfile.TemporaryDirectory() as tmpd:
                     path = os.path.join(tmpd, f"{ep_id}.{ext}")
                     size_mb = (f.size or 0) / 1048576
@@ -248,6 +259,62 @@ def make_uploader():
     return upload
 
 
+OCI_KEYS = ("OCI_NAMESPACE", "OCI_REGION", "OCI_BUCKET", "OCI_ACCESS_KEY", "OCI_SECRET_KEY")
+OCI_HARD_LIMIT_GB = 19   # גם אם הוגדר OCI_MAX_GB גבוה יותר, לא מתקרבים ל-20
+
+
+class OracleUploader:
+    """העלאה ל-Oracle Object Storage (S3 Compatibility API) עם בלם נפח קשיח.
+    הנפח נמדד מה-bucket עצמו בתחילת כל הרצה, ולא לפי רישום מקומי."""
+
+    def __init__(self, s3, bucket, max_bytes):
+        self.s3, self.bucket, self.max_bytes = s3, bucket, max_bytes
+        self.sizes = {}
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket):
+            for o in page.get("Contents", []):
+                self.sizes[o["Key"]] = o["Size"]
+        log(f"אחסון Oracle: {self.used / 1e9:.2f}GB תפוסים, הבלם {max_bytes / 1e9:.0f}GB")
+
+    @property
+    def used(self):
+        return sum(self.sizes.values())
+
+    def check(self, key, size):
+        if self.used - self.sizes.get(key, 0) + size > self.max_bytes:
+            raise StorageFull(f"{self.used / 1e9:.2f}GB תפוסים, והקובץ הבא {size / 1e6:.0f}MB")
+
+    def __call__(self, path, key, content_type):
+        size = os.path.getsize(path)
+        self.check(key, size)
+        self.s3.upload_file(path, self.bucket, key, ExtraArgs={
+            "ContentType": content_type,
+            "CacheControl": "public, max-age=31536000, immutable",
+        })
+        self.sizes[key] = size
+
+
+def make_oracle_uploader():
+    import boto3
+    from botocore.config import Config
+    ns, region = os.environ["OCI_NAMESPACE"], os.environ["OCI_REGION"]
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=f"https://{ns}.compat.objectstorage.{region}.oci.customer-oci.com",
+        aws_access_key_id=os.environ["OCI_ACCESS_KEY"],
+        aws_secret_access_key=os.environ["OCI_SECRET_KEY"],
+        region_name=region,
+        config=Config(s3={"addressing_style": "path"}, signature_version="s3v4",
+                      request_checksum_calculation="when_required", response_checksum_validation="when_required",
+                      retries={"max_attempts": 8, "mode": "standard"}),
+    )
+    limit = min(float(os.environ.get("OCI_MAX_GB") or 17), OCI_HARD_LIMIT_GB)
+    return OracleUploader(s3, os.environ["OCI_BUCKET"], limit * 1e9)
+
+
+def oracle_base():
+    return "https://objectstorage.{OCI_REGION}.oraclecloud.com/n/{OCI_NAMESPACE}/b/{OCI_BUCKET}/o".format(**os.environ)
+
+
 def notify_text(new_items, total):
     lines = [f"🎙 נוספו {len(new_items)} פרקים חדשים לארכיון של יואלי דיקמן:"]
     for it in new_items[:8]:
@@ -274,7 +341,7 @@ async def main():
 
     # ניקוי ערכים שהודבקו עם רווחים או שורות ריקות (טעות נפוצה בהדבקה ל-GitHub)
     for k in list(os.environ):
-        if k.startswith(("TG_", "R2_")) or k in ("MEDIA_BASE_URL", "NOTIFY_CHAT_ID", "CHANNELS", "AUDIO_BITRATE", "MAX_PER_CHANNEL"):
+        if k.startswith(("TG_", "R2_", "OCI_")) or k in ("MEDIA_BASE_URL", "NOTIFY_CHAT_ID", "CHANNELS", "AUDIO_BITRATE", "MAX_PER_CHANNEL"):
             os.environ[k] = os.environ[k].strip()
     # R2_ACCOUNT_ID: מספיק להדביק את המזהה (32 תווים) – גם אם הודבקה כתובת מלאה
     acc = re.search(r"[0-9a-fA-F]{32}", os.environ.get("R2_ACCOUNT_ID", ""))
@@ -296,10 +363,14 @@ async def main():
 
     deadline = time.time() + 60 * int(os.environ.get("TIME_BUDGET_MIN") or 320)
     bitrate = (os.environ.get("AUDIO_BITRATE") or "").strip() or None
-    max_items = int(os.environ.get("MAX_PER_CHANNEL") or 30)
+    have_oci = [k for k in OCI_KEYS if os.environ.get(k)]
+    use_oci = len(have_oci) == len(OCI_KEYS)
+    if have_oci and not use_oci:
+        log("⚠ הגדרת Oracle חלקית, חסרים: " + ", ".join(k for k in OCI_KEYS if k not in have_oci) + ". ממשיכים עם R2 בלבד.")
+    max_items = int(os.environ.get("MAX_PER_CHANNEL") or (60 if use_oci else 30))
     channels = parse_channels(os.environ.get("CHANNELS"))
-    arc = Archive(os.environ["MEDIA_BASE_URL"])
-    uploader = make_uploader()
+    arc = Archive(oracle_base() if use_oci else os.environ["MEDIA_BASE_URL"])
+    uploader = make_oracle_uploader() if use_oci else make_uploader()
 
     client = TelegramClient(StringSession(), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
     client.flood_sleep_threshold = 900   # המתנה אוטומטית בהגבלות קצב של טלגרם
@@ -307,7 +378,13 @@ async def main():
     try:
         total = 0
         for ch in channels:
-            added, done = await sync_channel(client, uploader, arc, ch, deadline, bitrate, max_items)
+            before = len(arc.new)
+            try:
+                added, done = await sync_channel(client, uploader, arc, ch, deadline, bitrate, max_items)
+            except StorageFull as e:
+                total += len(arc.new) - before
+                log(f"■ בלם האחסון עצר את ההעלאה: {e}")
+                break
             total += added
             log(f"✓ @{ch['username']}: נוספו {added}" + ("" if done else " (ימשיך בהרצה הבאה)"))
             if time.time() >= deadline:
